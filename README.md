@@ -5,8 +5,8 @@
 <h3 align="center">Copy this prompt and send it to your coding agent</h3>
 
 ```text
-Install Afterthought from https://github.com/JosssphZhou/afterthought
-Use a fresh virtual environment and run afterthought demo. Leave my agent settings alone.
+Install from https://github.com/JosssphZhou/afterthought
+Use a new venv. Run afterthought demo. Keep agent settings.
 ```
 
 <p align="center"><sub>Requires Python 3.11+ on macOS or Linux. The offline demo uses fictional data and needs no model or API key.</sub></p>
@@ -58,8 +58,8 @@ You choose which Markdown notes, Git commits and chat transcripts it reads. Whil
 1. **Install in a fresh environment.** Send this to a coding agent such as Claude Code or Codex.
 
    ```text
-   Install Afterthought from https://github.com/JosssphZhou/afterthought
-   Use a fresh virtual environment and run afterthought demo. Leave my agent settings alone.
+   Install from https://github.com/JosssphZhou/afterthought
+   Use a new venv. Run afterthought demo. Keep agent settings.
    ```
 
    Or run these commands yourself in a new working directory.

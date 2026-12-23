@@ -5,8 +5,8 @@
 <h3 align="center">复制这段话，发给你的编码智能体</h3>
 
 ```text
-从 https://github.com/JosssphZhou/afterthought 安装 Afterthought。
-请使用独立的 Python 虚拟环境，运行 afterthought demo，保留我现有的智能体设置。
+从 https://github.com/JosssphZhou/afterthought 安装到新虚拟环境。
+运行 afterthought demo，保留我现有的智能体设置。
 ```
 
 <p align="center"><sub>需要 macOS 或 Linux 和 Python 3.11 或更高版本。离线演示只用虚构数据，无需模型或 API 密钥。</sub></p>
@@ -58,8 +58,8 @@ Afterthought 是一个在本机后台运行的开源工具，能帮编码智能�
 1. **用独立的虚拟环境安装。** 把下面这段话发给 Claude Code、Codex 等编码智能体。
 
    ```text
-   从 https://github.com/JosssphZhou/afterthought 安装 Afterthought。
-   请使用独立的 Python 虚拟环境，运行 afterthought demo，保留我现有的智能体设置。
+   从 https://github.com/JosssphZhou/afterthought 安装到新虚拟环境。
+   运行 afterthought demo，保留我现有的智能体设置。
    ```
 
    也可以在新的工作目录里自行执行以下命令。
