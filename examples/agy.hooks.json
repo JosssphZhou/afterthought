@@ -1,0 +1,18 @@
+{
+  "afterthought": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "afterthought hook agy",
+        "timeout": 2
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "afterthought hook agy",
+        "timeout": 2
+      }
+    ]
+  }
+}
