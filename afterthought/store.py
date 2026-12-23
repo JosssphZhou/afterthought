@@ -213,7 +213,7 @@ class Store:
             label(row.event_id)
             label(row.source_type)
             when = timestamp(row.occurred_at)
-            if any(start <= when < end for start, end in skips):
+            if any(start <= when and (end is None or when < end) for start, end in skips):
                 continue
             fingerprint = digest(row.project, when, row.body, row.metadata, row.source_type)
             if row.event_id in seen:

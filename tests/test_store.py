@@ -137,6 +137,17 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(CursorChanged):
             ingest(self.store, Page([sample(7)], change_policy), until_ts=10)
 
+    def test_open_pause_range_excludes_its_start_and_later_records(self):
+        # An unclosed range must remain private even if the pause flag is clear.
+        with self.store.write() as db:
+            db.execute("INSERT INTO spool_skip_ranges (started, ended) VALUES (2, NULL)")
+        rows = [sample(1), sample(2, text="At the boundary."), sample(3, text="Still private.")]
+        with patch("afterthought.llm.complete_json", return_value=None) as model:
+            self.assertEqual(ingest(self.store, Page(rows), until_ts=4, use_model=True), 1)
+            model.assert_not_called()
+        self.assertEqual([r["occurred_at"] for r in self.store.search("")], [1])
+        self.assertEqual(self.store.cursor("lab"), {"offset": 3})
+
     def test_raw_secrets_and_provider_errors_do_not_enter_database(self):
         value = uuid4().hex
         fragment = "password" + "=" + value
