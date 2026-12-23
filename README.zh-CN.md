@@ -1,15 +1,15 @@
 <p align="center">
-  <a href="https://github.com/JosssphZhou/afterthought"><img src="assets/logo-dark.png" width="100%" alt="Afterthought 为编码智能体提供本地记忆"></a>
+  <a href="https://github.com/JosssphZhou/afterthought"><img src="assets/logo-dark.png" width="100%" alt="Afterthought 让 AI 编程工具记住之前查出的结论"></a>
 </p>
 
-<h3 align="center">复制这段话，发给你的编码智能体</h3>
+<h3 align="center">复制这段话，发给 Claude Code 或 Codex</h3>
 
 ```text
-从 https://github.com/JosssphZhou/afterthought 安装到新虚拟环境。
-运行 afterthought demo，保留我现有的智能体设置。
+新建虚拟环境安装 https://github.com/JosssphZhou/afterthought
+并运行 afterthought demo，不要改动我现有的配置。
 ```
 
-<p align="center"><sub>需要 macOS 或 Linux 和 Python 3.11 或更高版本。离线演示只用虚构数据，无需模型或 API 密钥。</sub></p>
+<p align="center"><sub>支持 macOS 和 Linux，需要 Python 3.11 或更高版本。自带示例数据离线运行，不需要 API 密钥。</sub></p>
 
 <!-- badges:start -->
 <p align="center">
@@ -22,118 +22,113 @@
 
 <p align="center">
   <a href="README.md">English</a> | 简体中文<br>
-  <a href="examples/README.md">钩子接入</a> | <a href="docs/plugins.md">插件</a> | <a href="docs/privacy.md">隐私</a>
+  <a href="examples/README.md">接入配置</a> | <a href="docs/plugins.md">扩展数据源</a> | <a href="docs/privacy.md">隐私说明</a>
 </p>
 
 <p align="center">
-  <strong>如果 Afterthought 帮你少排查了一次老问题，请点击 ★ Star 支持这个项目。</strong>
+  <strong>如果 Afterthought 帮你省掉了一次重复排查，点个 ★ Star 支持一下。</strong>
 </p>
 
 ## Afterthought 是什么
 
-Afterthought 是一个在本机后台运行的开源工具，能帮编码智能体记住上次工作时的发现。比如，你上周查到应用重启后缓存键会变化。这次同一个问题又出现了，智能体还没开始逐行排查，就能在提问时看到上次的结论。
+每次新开一个终端会话，Claude Code 或 Codex 都会从零开始。上周你花了一个小时查明应用重启后缓存键会变，今天老问题复发，新会话又得从头翻一遍整个仓库的代码。
 
-你来选择它可以读取的 Markdown 笔记、Git 提交和对话记录。Afterthought 趁你空闲时在本机整理简报。下次提到相关话题，钩子最多补充四条线索，总计不超过 600 个字符。这个过程不调用模型，也不弹窗。
+Afterthought 在本机用 SQLite 记下你查过的故障和定下的结论。你指定要监听的目录，让它在后台读取 Markdown 笔记、Git 提交记录，或按行保存的 `.jsonl` 会话日志。下次提问聊到以前处理过的话题，提问前自动触发的 Hook 脚本会把最多 4 条、总长不超过 600 字的历史记录直接补进本轮上下文。它只用 Python 标准库，没有第三方依赖，提问时不调大模型，不弹窗，同一会话再次聊到同一话题也不会重复塞内容。
 
 <p align="center">
-  <a href="assets/demo.svg"><img src="assets/demo.svg" width="100%" alt="离线演示。两次缓存排查和一个值得回访的离线地图方案只提醒一次，重复提问时不再注入。"></a>
+  <a href="assets/demo.svg"><img src="assets/demo.svg" width="100%" alt="afterthought demo 终端输出：提问前自动补入两条历史记录，同一会话再次提问不再重复注入"></a>
 </p>
 
 ## 为什么用 Afterthought
 
 <p align="center">
-  <img src="assets/why-repeat.zh-CN.svg" width="32%" alt="相隔六天，两次独立排查同一个缓存问题">
-  <img src="assets/why-revisit.zh-CN.svg" width="32%" alt="签名瓦片包已经可用，可以重新考虑搁置的离线地图方案">
-  <img src="assets/why-premise.zh-CN.svg" width="32%" alt="账户只有读取权限，与计划需要的写入权限不符">
+  <img src="assets/why-repeat.zh-CN.svg" width="32%" alt="第 4 天地区标识变化，第 10 天缓存再次未命中">
+  <img src="assets/why-revisit.zh-CN.svg" width="32%" alt="第 0 天暂缓离线地图方案，第 11 天签名瓦片包已就绪">
+  <img src="assets/why-premise.zh-CN.svg" width="32%" alt="新方案需要写入权限，最近记录标明账号只能读取">
 </p>
 
-- **接着上次的发现往下查。** 两次独立排查同一问题时，智能体可以先看上次查到了什么。同一件事转述多次只算一次，标记解决后就不再提醒。
-- **条件变了，再回头看旧方案。** 离线地图因为缺少签名瓦片包而搁置。后来一条笔记说瓦片包已经可用，Afterthought 就能提醒你重新评估。是否继续由你决定。
-- **动手前先核对关键前提。** 计划需要写入权限，最近的记录却显示账户只能读取，智能体就会看到核实建议。忽略一次可让该话题安静两小时，标记解决后则会一直暂停，直到你主动重新开启。
+- **同一个问题不查第二遍。** 第 4 天查过一次缓存未命中，第 10 天又碰上，工具还没开始翻代码就能先看到上次查出的原因。修好之后把话题标为已解决，它就不会再提。
+- **条件成熟时，提醒你重启搁置的方案。** 以前因为缺签名地图瓦片包，把离线地图方案放了一边。等后来某条提交或笔记提到瓦片包已经就绪，下次聊到离线地图时它会提醒你可以继续推进。
+- **写代码前先拦住错误前提。** 新方案默认接口有写入权限，但最近的记录写明测试账号只有只读权限，动手前就会收到核实提醒。暂时不想看的话题可以静音两小时，也可以直接标为已解决。
 
-## 怎么用
+## 30 秒跑通体验
 
-### 安装 Afterthought，试着提问
-
-1. **用独立的虚拟环境安装。** 把下面这段话发给 Claude Code、Codex 等编码智能体。
-
-   ```text
-   从 https://github.com/JosssphZhou/afterthought 安装到新虚拟环境。
-   运行 afterthought demo，保留我现有的智能体设置。
-   ```
-
-   也可以在新的工作目录里自行执行以下命令。
+1. **跑一遍离线演示。** 把页面顶部的提示词发给 Claude Code 或 Codex，或者直接在终端用 Python 3.11 以上版本运行：
 
    ```sh
    git clone https://github.com/JosssphZhou/afterthought.git
    cd afterthought
+   python3 -B -m afterthought demo
+   ```
+
+   如果想把 `afterthought` 命令装进独立的虚拟环境：
+
+   ```sh
    python3 -m venv ../afterthought-env
    . ../afterthought-env/bin/activate
    python3 -m pip install .
    afterthought demo
    ```
 
-   已经有源码的话，在仓库根目录运行 `python3 -B -m afterthought demo` 即可，只需 Python 标准库。演示回放横跨十二天的四条记录，退出时会清理临时状态。
+   演示会在临时目录里回放横跨 12 天的 4 条示例记录，退出时自动删掉临时文件。
 
-2. **记下一条决定。** 保持虚拟环境启用，在仓库根目录继续操作。下面的命令会创建两个临时目录，一个放示例笔记，一个存放 Afterthought 的状态。
+2. **亲手试一次首次补入、二次静默。** 启用上面的虚拟环境并留在仓库根目录，写一条笔记，再把同一个问题连发两次：
 
    ```sh
    state="$(mktemp -d)"
    notes="$(mktemp -d)"
    printf '%s\n' '[decision] tile cache | Include the region in every key.' > "$notes/map.md"
    afterthought --state-dir "$state" watch --once --markdown "$notes"
-   afterthought --state-dir "$state" brief --topic 'tile cache'
-   ```
-
-3. **把同一个问题问两次。** 下面的命令使用通用钩子和示例会话，最后一行通知后台程序本轮对话已结束。
-
-   ```sh
    afterthought --state-dir "$state" hook generic < examples/generic.prompt.json
    afterthought --state-dir "$state" hook generic < examples/generic.prompt.json
    afterthought --state-dir "$state" hook generic < examples/generic.stop.json
    ```
 
-   第一次返回的内容包含 “Include the region in every key.”，意思是每个缓存键都要包含地区标识。第二次返回 `{}`，因为这条决定已经交给了当前会话。
+   第一次运行 `hook` 会返回 `Include the region in every key.`，提示每个缓存键都要带上地区标识。第二次直接返回 `{}`，因为当前会话已经收到过这条记录了。
 
-要接入自己的智能体，请查看 [Claude Code、Codex、Antigravity CLI 或通用命令行接入示例](examples/README.md)。先选一个可信的文件夹。在单独的终端运行 `watch`，去掉 `--once` 即可持续采集。钩子与后台程序要使用相同的状态目录和项目名。
+3. **连上你日常用的编程工具。** 选定你要监听的笔记或代码目录，在后台启动 `watch`，再把 [Claude Code、Codex、Antigravity CLI 或自定义命令行配置示例](examples/README.md) 里的几行配置填进对应工具即可：
+
+   ```sh
+   afterthought watch --markdown ~/notes/my-app --git ~/code/my-app
+   ```
+
+   你正在提问时 `watch` 会暂停后台扫描，等本轮回答结束再刷新索引。如果自定义了 `--project` 或 `--state-dir` 参数，请在 `watch` 和 Hook 命令里保持一致。
 
 <details>
-<summary>环境要求、配置、更新方法与工作原理</summary>
+<summary>运行环境、常用命令、配置项与处理流程</summary>
 
-| 项目 | 要求或默认设置 |
+| 项目 | 要求或默认值 |
 | --- | --- |
-| 运行环境 | macOS 或 Linux，Python 3.11 或更高版本。运行时只用标准库。克隆仓库、读取 Git 活动和扫描提交历史需要 Git。 |
-| 数据源 | 用 `--markdown`、`--git` 或 `--jsonl` 指定目录或文件，用 `--project` 区分项目。 |
-| 本机状态 | 优先使用 `--state-dir` 指定的目录，默认使用 `$XDG_STATE_HOME/afterthought` 或 `~/.local/state/afterthought`。SQLite 存储脱敏摘录，数据库未加密。不同保密范围请分开存放。 |
-| 提醒时机 | 设置 `--presence-file` 后，探针返回 `free` 才会交付简报。用 `afterthought pause` 暂停采集和交付，用 `afterthought resume` 恢复。 |
-| 可选模型 | 用 `AFTERTHOUGHT_LLM_BASE_URL` 和 `AFTERTHOUGHT_LLM_MODEL` 指定本机兼容 OpenAI 的接口和模型。用 `--extract` 或 `--denoise` 启用。可将 `AFTERTHOUGHT_LLM_DOWNTIME` 设为本地时间段，如 `23:30-06:00`，期间暂停模型请求。 |
+| 运行环境 | macOS 或 Linux，Python 3.11 或更高版本，零第三方依赖。用 `--git` 读取提交历史时需要本机装有 Git。 |
+| 数据来源 | 用 `--markdown`、`--git` 或 `--jsonl` 指定目录或文件，用 `--project 名称` 隔离不同项目。 |
+| 本地数据库 | 默认存放在 `~/.local/state/afterthought` 或 `$XDG_STATE_HOME/afterthought`，也可通过 `--state-dir` 指定路径。SQLite 文件不加密，公司项目和个人项目建议分目录存放。 |
+| 暂停与免打扰 | 运行 `afterthought pause` 暂停采集与注入，`afterthought resume` 恢复。如果本机有其他脚本维护 `free` 或 `busy` 状态文件，可通过 `--presence-file` 传入，忙时不注入。 |
+| 可选本地模型 | 默认靠文本标签和本地规则离线工作。如果想接入本机的 Ollama、llama.cpp、vLLM 或 MLX LM 来识别无标签文本或过滤重复状态消息，设置 `AFTERTHOUGHT_LLM_BASE_URL` 和 `AFTERTHOUGHT_LLM_MODEL` 后加上 `--extract` 或 `--denoise` 即可。 |
 
 ```mermaid
 flowchart LR
-  A["笔记、Git、对话记录"] --> B[("本机 SQLite")]
-  B --> C["重复排查、回访、前提检查"]
-  C --> D["反馈与降噪"]
-  D --> E["预先生成的简报"]
-  E --> F["提问前钩子"]
-  G["忙闲探针"] -.-> F
-  H["外部简报"] --> F
-  F --> I["编码智能体"]
+  A["Markdown、Git、会话 JSONL"] --> B[("本机 SQLite")]
+  B --> C["发现重复排查、条件就绪与前提冲突"]
+  C --> D["按静音和已解决状态过滤"]
+  D --> E["待用记录，最多 4 条且不超过 600 字"]
+  E --> F["提问前 Hook"]
+  F --> G["Claude Code、Codex 或其他命令行工具"]
 ```
 
-- **编写插件。** 实现 `EventSourceProvider` 接入数据源，`PresenceProbe` 判断时机，`DigestDropProvider` 读取其他程序生成的简报。详见[插件指南](docs/plugins.md)。
-- **了解提醒原因。** 使用日常状态目录时，运行 `afterthought explain` 查看依据，用 `afterthought feedback ignore "tile cache"` 暂时忽略该话题。详见[线索和反馈](docs/signals.md)。
-- **更新源码安装的版本。** 停止后台程序并备份状态，运行 `git pull --ff-only` 拉取更新。在原虚拟环境中运行 `python3 -m pip install .`，再启动后台程序。
+- **查看原因或静音某个话题。** 运行 `afterthought explain` 可以看某条提醒来自哪份记录，运行 `afterthought feedback ignore "tile cache"` 能让这个话题安静两小时。标签写法和反馈命令见[记录规则与反馈说明](docs/signals.md)。
+- **接入自定义数据源。** 用 Python 实现 `EventSourceProvider` 就能读取其他本机工具的数据，也可以把整理好的 JSON 文件直接写进 `<state_dir>/drops/<source>/ready.json`。接口写法见[插件扩展指南](docs/plugins.md)。
+- **更新源码安装版本。** 先停掉 `afterthought watch` 并备份状态目录，运行 `git pull --ff-only` 拉取最新代码，在原虚拟环境执行 `python3 -m pip install .`，再重新启动 `watch`。
 
 </details>
 
-- **本地隐私。** 交给智能体的笔记可能进入模型请求和会话历史。接入真实数据前，请先了解[本地存储和撤销来源](docs/privacy.md)。
-- **本机推理。** Ollama、llama.cpp、vLLM 和 MLX LM 的接入方法见[配置模型与停机时段](docs/denoising.md)。
+- **本地数据与隐私。** 匹配到的历史记录会通过标准输出传给你的 AI 编程工具，随后进入它的模型请求和对话日志。接入私人目录前，先看一眼[本地存储内容与撤销数据源的方法](docs/privacy.md)。
+- **接入本地模型。** Ollama、llama.cpp、vLLM、MLX LM 的接入步骤，以及通过 `AFTERTHOUGHT_LLM_DOWNTIME` 设置夜间停用时段的方法，详见[本地模型配置说明](docs/denoising.md)。
 
 ## 社区
 
-- **提问与交流。** 欢迎在 [GitHub Issues](https://github.com/JosssphZhou/afterthought/issues) 分享使用场景。
-- **反馈问题。** [提交问题](https://github.com/JosssphZhou/afterthought/issues/new)时，附上 Python 版本和可复现的简短虚构示例。请勿上传私人对话和凭据。
-- **参与贡献。** 提交[拉取请求](https://github.com/JosssphZhou/afterthought/pulls)前，请运行 `python3 -B -m unittest discover` 和 `python3 -B scripts/privacy_scan.py`。
+- **交流用法。** 欢迎在 [GitHub Issues](https://github.com/JosssphZhou/afterthought/issues) 聊聊你的使用方式和建议。
+- **反馈问题。** [提交 Issue](https://github.com/JosssphZhou/afterthought/issues/new) 时请附上 Python 版本和能复现问题的简短示例命令，不要贴私人对话记录或密钥。
+- **贡献代码。** 提交 [Pull Request](https://github.com/JosssphZhou/afterthought/pulls) 前，请先在本地跑通 `python3 -B -m unittest discover` 和 `python3 -B scripts/privacy_scan.py`。
 
 <br>
 

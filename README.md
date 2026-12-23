@@ -1,15 +1,15 @@
 <p align="center">
-  <a href="https://github.com/JosssphZhou/afterthought"><img src="assets/logo-dark.png" width="100%" alt="Afterthought gives AI coding agents local memory"></a>
+  <a href="https://github.com/JosssphZhou/afterthought"><img src="assets/logo-dark.png" width="100%" alt="Afterthought gives coding agents local memory across sessions"></a>
 </p>
 
 <h3 align="center">Copy this prompt and send it to your coding agent</h3>
 
 ```text
-Install from https://github.com/JosssphZhou/afterthought
-Use a new venv. Run afterthought demo. Keep agent settings.
+Install https://github.com/JosssphZhou/afterthought in a venv
+and run afterthought demo without changing my config.
 ```
 
-<p align="center"><sub>Requires Python 3.11+ on macOS or Linux. The offline demo uses fictional data and needs no model or API key.</sub></p>
+<p align="center"><sub>Requires Python 3.11+ on macOS or Linux. Runs offline with sample data and needs no API key.</sub></p>
 
 <!-- badges:start -->
 <p align="center">
@@ -26,113 +26,108 @@ Use a new venv. Run afterthought demo. Keep agent settings.
 </p>
 
 <p align="center">
-  <strong>If Afterthought saves you a second investigation, click ★ Star to support the project.</strong>
+  <strong>If Afterthought saves you from debugging the same bug twice, click ★ Star to support the project.</strong>
 </p>
 
 ## What Afterthought is
 
-Afterthought is an open-source background service that helps coding agents remember what you learned in earlier sessions. Last week you found that restarting the app changed a cache key. When the same bug returns, Afterthought can put that finding in your agent's next prompt before it starts tracing the same code again.
+Every new coding agent session forgets your previous sessions. Last week you spent an hour tracing a bug and learned that restarting the app changes a cache key. Today the bug comes back in a fresh chat, and Claude Code or Codex starts grepping the repository from scratch.
 
-You choose which Markdown notes, Git commits and chat transcripts it reads. While you're idle, it prepares a brief on your machine. A prompt hook can add up to four relevant notes in 600 characters, without calling a model or opening a notification.
+Afterthought stores those findings in a local SQLite database on your machine. Point it at the Markdown notes, Git repositories, or `.jsonl` session logs you want it to watch. When you send a prompt about a topic you worked on before, a prompt hook adds up to four matching notes under 600 characters into the prompt context. It runs on the Python standard library with zero third-party packages, makes no model calls when you submit a prompt, and stays quiet if you ask about the same topic again in that session.
 
 <p align="center">
-  <a href="assets/demo.svg"><img src="assets/demo.svg" width="100%" alt="Offline demo. Two cache investigations and a new reason to revisit offline maps appear once. Repeating the prompt adds nothing."></a>
+  <a href="assets/demo.svg"><img src="assets/demo.svg" width="100%" alt="Terminal output of afterthought demo showing two past findings injected once before a prompt and skipped on repeat"></a>
 </p>
 
 ## Why Afterthought
 
 <p align="center">
-  <img src="assets/why-repeat.svg" width="32%" alt="Two independent cache investigations six days apart">
-  <img src="assets/why-revisit.svg" width="32%" alt="Signed tile bundles make a deferred offline map worth revisiting">
-  <img src="assets/why-premise.svg" width="32%" alt="A read-only account contradicts an assumption about write access">
+  <img src="assets/why-repeat.svg" width="32%" alt="Day 4 region key changed, Day 10 cache missed again">
+  <img src="assets/why-revisit.svg" width="32%" alt="Day 0 offline maps on hold, Day 11 signed tiles ready">
+  <img src="assets/why-premise.svg" width="32%" alt="Plan needs write access, latest fact says read-only">
 </p>
 
-- **Pick up where you left off.** Two separate investigations can bring back the earlier finding. Retelling one incident counts once, and marking it resolved closes that thread.
-- **Revisit an idea when its blocker changes.** Park offline maps until signed tiles are available. A later note about those tiles can bring the idea back. You decide whether to resume.
-- **Catch a bad assumption before you build on it.** If a plan requires write access and the latest evidence says read-only, your agent gets a reason to check. Ignore a topic to quiet it for two hours, or resolve it until you reopen it.
+- **Stop debugging the same bug twice.** Hit a cache miss on day 4, hit it again on day 10, and your agent sees what caused it last time before opening a single file. Mark the topic resolved when you ship the fix, and Afterthought stops bringing it up.
+- **Bring back parked ideas when the blocker clears.** Put offline maps on hold because signed map tiles are missing. When a later commit or note says signed tiles are ready, Afterthought reminds you the next time offline maps come up.
+- **Catch broken assumptions before writing code.** If your prompt assumes write access to an API, and a recent note says the account is read-only, your agent gets a heads-up before building the wrong thing. Snooze any noisy topic for two hours, or resolve it until you reopen it.
 
-## How to use
+## Run it in 30 seconds
 
-### Install Afterthought and try a prompt
-
-1. **Install in a fresh environment.** Send this to a coding agent such as Claude Code or Codex.
-
-   ```text
-   Install from https://github.com/JosssphZhou/afterthought
-   Use a new venv. Run afterthought demo. Keep agent settings.
-   ```
-
-   Or run these commands yourself in a new working directory.
+1. **Run the offline demo.** Paste the prompt at the top of this page into Claude Code or Codex, or run the demo directly in your terminal with Python 3.11+:
 
    ```sh
    git clone https://github.com/JosssphZhou/afterthought.git
    cd afterthought
+   python3 -B -m afterthought demo
+   ```
+
+   To install the `afterthought` command into its own virtual environment:
+
+   ```sh
    python3 -m venv ../afterthought-env
    . ../afterthought-env/bin/activate
    python3 -m pip install .
    afterthought demo
    ```
 
-   Already have the source? Run `python3 -B -m afterthought demo` from the repository root with just the Python standard library. The demo replays four events over twelve days and removes its temporary state on exit.
+   The demo replays four sample events across twelve days in a temporary folder and deletes its temporary files on exit.
 
-2. **Give it one decision.** Stay in the repository with the virtual environment active. These commands create two temporary directories, one for a sample note and one for Afterthought's state.
+2. **Index a note and watch the hook fire once.** With the virtual environment active in the repository root, write one note and send the same sample prompt twice:
 
    ```sh
    state="$(mktemp -d)"
    notes="$(mktemp -d)"
    printf '%s\n' '[decision] tile cache | Include the region in every key.' > "$notes/map.md"
    afterthought --state-dir "$state" watch --once --markdown "$notes"
-   afterthought --state-dir "$state" brief --topic 'tile cache'
-   ```
-
-3. **Send the same prompt twice.** These commands use the generic hook and a sample session. The final command tells the worker the turn has ended.
-
-   ```sh
    afterthought --state-dir "$state" hook generic < examples/generic.prompt.json
    afterthought --state-dir "$state" hook generic < examples/generic.prompt.json
    afterthought --state-dir "$state" hook generic < examples/generic.stop.json
    ```
 
-   The first response includes “Include the region in every key.” The second is `{}`. The hook has already delivered that decision to this session.
+   The first `hook` call returns `Include the region in every key.` inside the `context` field. The second call returns `{}` because this session already received that note.
 
-To connect your agent, follow the [Claude Code, Codex, Antigravity CLI or generic hook recipes](examples/README.md). Start with a trusted folder. Run `watch` without `--once` in a separate terminal and use the same state directory and project for your hooks.
+3. **Connect your coding agent.** Start the background watcher on a folder or repository you trust, then add the hook snippet for [Claude Code, Codex, Antigravity CLI, or a custom CLI](examples/README.md):
+
+   ```sh
+   afterthought watch --markdown ~/notes/my-app --git ~/code/my-app
+   ```
+
+   While a prompt is running, `watch` pauses background indexing, then refreshes right after the turn ends. If you pass `--project` or `--state-dir`, use the same flags in `watch` and in your hook command.
 
 <details>
-<summary>Requirements, configuration, updates and how it works</summary>
+<summary>Requirements, daily commands, configuration, and how it works</summary>
 
 | | Requirement or default |
 | --- | --- |
-| Runtime | Python 3.11+ on macOS or Linux. No third-party runtime packages. Git is needed to clone, read Git activity or scan history. |
-| Sources | Select folders or files with `--markdown`, `--git` or `--jsonl`. Use `--project` to group related work. |
-| Local state | `--state-dir` overrides `$XDG_STATE_HOME/afterthought` or `~/.local/state/afterthought`. SQLite stores redacted excerpts without encryption. Use separate directories for separate trust boundaries. |
-| Timing | `--presence-file` can hold delivery until the signal is `free`. Use `afterthought pause` to suspend collection and delivery, then `afterthought resume`. |
-| Optional model | Set `AFTERTHOUGHT_LLM_BASE_URL` and `AFTERTHOUGHT_LLM_MODEL` for a local OpenAI-compatible endpoint. Opt in with `--extract` or `--denoise`. Set `AFTERTHOUGHT_LLM_DOWNTIME` to a local window such as `23:30-06:00` to skip requests. |
+| Runtime | Python 3.11+ on macOS or Linux, standard library only. Git is required when indexing Git history with `--git`. |
+| Inputs | Pass folders or files with `--markdown`, `--git`, or `--jsonl`. Add `--project NAME` to keep projects separate. |
+| Local database | Stored in `~/.local/state/afterthought` or `$XDG_STATE_HOME/afterthought` by default, or any folder passed to `--state-dir`. The SQLite file is unencrypted, so use separate state directories to isolate work and personal data. |
+| Pause and quiet mode | Run `afterthought pause` and `afterthought resume` to stop or restart collection and prompt injection. Pass `--presence-file PATH` if another local tool writes a `free` or `busy` status file. |
+| Optional local model | Works offline with text tags and rules by default. To classify untagged text or filter routine status messages through Ollama, llama.cpp, vLLM, or MLX LM on localhost, set `AFTERTHOUGHT_LLM_BASE_URL` and `AFTERTHOUGHT_LLM_MODEL`, then pass `--extract` or `--denoise`. |
 
 ```mermaid
 flowchart LR
-  A["Notes, Git, transcripts"] --> B[("Local SQLite")]
-  B --> C["Repeat, revisit, premise checks"]
-  C --> D["Feedback and filtering"]
-  D --> E["Prepared brief"]
+  A["Markdown, Git, session JSONL"] --> B[("Local SQLite")]
+  B --> C["Spot repeats, unblocked ideas, conflicts"]
+  C --> D["Apply snooze and resolved state"]
+  D --> E["Ready notes, up to 4 items in 600 chars"]
   E --> F["Prompt hook"]
-  G["Presence probe"] -.-> F
-  H["External digest"] --> F
-  F --> I["Coding agent"]
+  F --> G["Claude Code, Codex, or custom CLI"]
 ```
 
-- **Extend it.** Implement `EventSourceProvider` for new inputs, `PresenceProbe` for timing or `DigestDropProvider` for a brief prepared elsewhere. See the [plugin guide](docs/plugins.md).
-- **See why a note appeared.** With your usual state directory, run `afterthought explain` to inspect evidence and `afterthought feedback ignore "tile cache"` to quiet that topic. See [signals and feedback](docs/signals.md).
-- **Update a source install.** Stop the worker, back up your state, pull the latest changes with `git pull --ff-only`, then run `python3 -m pip install .` in the same virtual environment and restart the worker.
+- **Inspect or silence a topic.** Run `afterthought explain` to see which note triggered a reminder, or run `afterthought feedback ignore "tile cache"` to snooze that topic for two hours. See [how tags and feedback work](docs/signals.md).
+- **Add custom inputs.** Implement `EventSourceProvider` in Python to pull records from another local tool, or write a JSON file to `<state_dir>/drops/<source>/ready.json`. See the [plugin guide](docs/plugins.md).
+- **Update from source.** Stop `afterthought watch`, back up your state directory, run `git pull --ff-only`, reinstall with `python3 -m pip install .` inside your virtual environment, and start `watch` again.
 
 </details>
 
-- **Privacy.** A note passed to your agent can enter its model requests and chat history. Review [what stays local and how to revoke a source](docs/privacy.md) before connecting real data.
-- **Local inference.** See [model setup and downtime](docs/denoising.md) for Ollama, llama.cpp, vLLM and MLX LM.
+- **Local data and privacy.** Matched notes are sent to your coding agent on standard output and become part of its model requests and chat logs. Read [what stays on disk and how to revoke a source](docs/privacy.md) before indexing private folders.
+- **Optional localhost models.** Setup steps and quiet hours via `AFTERTHOUGHT_LLM_DOWNTIME` for Ollama, llama.cpp, vLLM, and MLX LM are in [local model setup](docs/denoising.md).
 
 ## Community
 
-- **Questions and ideas.** Share a workflow in [GitHub Issues](https://github.com/JosssphZhou/afterthought/issues).
-- **Bug reports.** [Open an issue](https://github.com/JosssphZhou/afterthought/issues/new) with your Python version and a small fictional example. Keep private transcripts and credentials out of reports.
+- **Questions and ideas.** Share how you use Afterthought in [GitHub Issues](https://github.com/JosssphZhou/afterthought/issues).
+- **Bug reports.** [Open an issue](https://github.com/JosssphZhou/afterthought/issues/new) with your Python version and a small sample command that reproduces the bug. Leave personal transcripts and API keys out of the report.
 - **Contribute code.** Run `python3 -B -m unittest discover` and `python3 -B scripts/privacy_scan.py` before opening a [pull request](https://github.com/JosssphZhou/afterthought/pulls).
 
 <br>
