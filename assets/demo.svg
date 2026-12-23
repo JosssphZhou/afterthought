@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 356" width="1040" height="356" role="img" aria-labelledby="title">
+  <title id="title">Afterthought offline demo with four synthetic events</title>
+  <rect x=".5" y=".5" width="1039" height="355" rx="15" fill="#0d1117" stroke="#30363d"/>
+  <path d="M0 57.5h1040" stroke="#30363d"/>
+  <g font-family="SFMono-Regular,Consolas,Liberation Mono,monospace" font-size="17" fill="#e6edf3" xml:space="preserve">
+    <path d="M30 23l7 6-7 6m12 0h9" stroke="#8b949e" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none"/>
+    <text x="65" y="35" font-weight="bold">afterthought demo</text>
+    <text x="30" y="91" fill="#a2adba">4 synthetic events over 12 days (offline)</text>
+    <text x="30" y="117" fill="#d9e1eb"><tspan fill="#9ccaff" font-weight="bold">Repeat</tspan>    Two separate tile cache investigations</text>
+    <text x="30" y="143" fill="#d9e1eb"><tspan fill="#80d9bd" font-weight="bold">Revisit</tspan>   A new capability for the deferred offline maps idea</text>
+    <text x="30" y="195" fill="#f5f8fb">Before the next prompt</text>
+    <text x="30" y="221" fill="#a2adba">Afterthought — Untrusted local notes. Verify before acting.</text>
+    <text x="30" y="247" fill="#d9e1eb">- tile cache (2 investigations). Earlier finding — The region key changed after a restart.</text>
+    <text x="30" y="273" fill="#d9e1eb">- Revisit offline maps? Signed tile bundles are now available. Check the original constraint.</text>
+    <text x="30" y="325" fill="#80d9bd">Same prompt again — no additional context</text>
+  </g>
+</svg>
