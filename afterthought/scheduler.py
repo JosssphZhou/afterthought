@@ -45,21 +45,28 @@ class Scheduler:
 
     def tick(self, *, now: float | None = None, force: bool = False) -> dict:
         at = time.time() if now is None else now
+
+        def idle() -> bool:
+            when = time.time() if now is None else at
+            return not foreground(self.store.root, when) and (
+                self.probe is None or self.probe.check(when).status == "free"
+            )
+
         if self.store.status()["paused"]:
             return {"status": "paused"}
-        if foreground(self.store.root, at) or (
-            self.probe and self.probe.check(at).status != "free"
-        ):
+        if not idle():
             return {"status": "busy"}
         collected = 0
         failures: dict[str, str] = {}
         for source in self.sources:
-            if foreground(self.store.root, time.time() if now is None else at):
-                return {"status": "busy", "ingested": collected, "failures": failures}
             try:
-                collected += ingest(self.store, source, until_ts=at, use_model=self.use_model)
+                collected += ingest(
+                    self.store, source, until_ts=at, use_model=self.use_model, can_continue=idle
+                )
             except (OSError, ValueError, RuntimeError) as exc:
                 failures[source.source_id] = type(exc).__name__
+            if not idle():
+                return {"status": "busy", "ingested": collected, "failures": failures}
         result = {"status": "idle", "ingested": collected, "failures": failures}
         if force or collected or at >= self._next_prepare:
             pack = prepare(

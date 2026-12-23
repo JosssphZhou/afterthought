@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from afterthought import MarkdownNotesProvider, Store
+from afterthought import FileFlagProbe, MarkdownNotesProvider, Store
 from afterthought.demo import demo
 from afterthought.hooks import handle
 from afterthought.scheduler import Scheduler
@@ -128,3 +128,31 @@ class CliTests(unittest.TestCase):
         finally:
             process.terminate()
             process.communicate(timeout=5)
+
+    def test_watch_yields_during_extraction_without_advancing_the_page(self):
+        note = self.notes / "log.md"
+        note.write_text("Checking alpha.\n\nReviewing beta.\n", encoding="utf-8")
+        source = MarkdownNotesProvider(self.notes, source_id="notes")
+        probe = FileFlagProbe(self.temp / "presence.json")
+        for action in ("prompt", "probe"):
+            with self.subTest(action=action):
+                store = Store(self.state / action)
+                probe.path.write_text('{"status":"free"}')
+                worker = Scheduler(store, (source,), probe=probe, use_model=True)
+
+                def interrupt(*args, action=action, store=store, **kwargs):
+                    if action == "prompt":
+                        handle(store.root, "generic", PROMPT)
+                    else:
+                        probe.path.write_text('{"status":"busy"}')
+
+                with patch("afterthought.llm.complete_json", side_effect=interrupt) as model:
+                    self.assertEqual(worker.tick()["status"], "busy")
+                    self.assertEqual(model.call_count, 1)
+                self.assertEqual(store.cursor("notes"), {})
+                self.assertEqual(store.status()["turn_events"], 0)
+                handle(store.root, "generic", dict(PROMPT, event="stop"))
+                probe.path.write_text('{"status":"free"}')
+                with patch("afterthought.llm.complete_json", return_value=None):
+                    self.assertEqual(worker.tick()["ingested"], 2)
+                self.assertTrue(store.cursor("notes"))

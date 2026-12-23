@@ -6,7 +6,7 @@ import re
 import sqlite3
 import time
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -66,8 +66,9 @@ def project_candidates(
     preferences: dict[str, list[feedback.Feedback]],
     now: float,
     *,
-    denoise: bool = False,
-) -> list[Reminder]:
+    denoise_at: Callable[[], float | None] | None = None,
+) -> list[Reminder] | None:
+    """Return None if a background pass lost permission to continue."""
     topics = group_by_topic(rows)
     candidates = []
     for name, timeline in topics.items():
@@ -77,7 +78,7 @@ def project_candidates(
         signals.extend(_ordinary(timeline))
         for item in signals:
             item = feedback.gate(item, preferences.get(name, []), now)
-            if item.ready and denoise and item.kind == "routine":
+            if item.ready and denoise_at is not None and item.kind == "routine":
                 from .llm import decide
 
                 prior = next(
@@ -89,7 +90,10 @@ def project_candidates(
                     None,
                 )
                 previous = _summary(prior) if prior and prior.kind == "routine" else None
-                decision = decide(item.text, previous=previous, now=now)
+                allowed_at = denoise_at()
+                if allowed_at is None:
+                    return None
+                decision = decide(item.text, previous=previous, now=allowed_at)
                 if not decision.deliver:
                     item = replace(item, reason=decision.reason)
             candidates.append(item)
@@ -165,7 +169,13 @@ def prepare(
     label(project)
     if not 0 < timestamp(ttl) <= MAX_LIFETIME:
         raise ValueError("brief lifetime must be positive and at most twelve hours")
-    if foreground(store.root, at) or (probe and probe.check(at).status != "free"):
+
+    def busy(when: float) -> bool:
+        return foreground(store.root, when) or (
+            probe is not None and probe.check(when).status != "free"
+        )
+
+    if busy(at):
         return Pack("busy")
     with store.read() as db:
         paused, generation = db.execute("SELECT paused, generation FROM control_state").fetchone()
@@ -175,23 +185,38 @@ def prepare(
         global_version = revision(db, "*")
         rows = observations(db, project, at)
         preferences = feedback.history(db, project, at)
-    evaluated = project_candidates(rows, preferences, at, denoise=denoise)
-    selected = _bounded(evaluated, HOT_CHARS, HOT_ITEMS)
+
+    def current_snapshot(connection: sqlite3.Connection) -> bool:
+        current = connection.execute("SELECT generation FROM control_state").fetchone()[0]
+        return (
+            current == generation
+            and revision(connection, project) == version
+            and revision(connection, "*") == global_version
+        )
+
+    def denoise_at() -> float | None:
+        # A request may outlast a policy change or the start of a downtime window.
+        # Release the read transaction before calling the model.
+        with store.read() as connection:
+            if not current_snapshot(connection):
+                return None
+        when = time.time() if now is None else at
+        return None if when >= at + ttl or busy(when) else when
+
+    evaluated = project_candidates(
+        rows, preferences, at, denoise_at=denoise_at if denoise else None
+    )
     finished = time.time() if now is None else at
-    if foreground(store.root, finished) or (probe and probe.check(finished).status != "free"):
+    if busy(finished):
         return Pack("busy")
+    if evaluated is None or finished >= at + ttl:
+        return Pack("stale")
+    selected = _bounded(evaluated, HOT_CHARS, HOT_ITEMS)
     with store.write() as db:
-        current = db.execute("SELECT generation FROM control_state").fetchone()[0]
         existing = db.execute(
             "SELECT prepared_at FROM prebrief_packs WHERE project=?", (project,)
         ).fetchone()
-        if (
-            current != generation
-            or revision(db, project) != version
-            or revision(db, "*") != global_version
-            or (existing and existing[0] > at)
-            or finished >= at + ttl
-        ):
+        if not current_snapshot(db) or (existing and existing[0] > at):
             return Pack("stale")
         db.execute("INSERT OR IGNORE INTO projects VALUES (?, ?)", (project, version))
         db.execute("DELETE FROM prebrief_packs WHERE expires_at<=?", (finished,))

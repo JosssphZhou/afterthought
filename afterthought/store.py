@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -188,6 +188,7 @@ class Store:
         checkpoint: tuple[dict, int] | None = None,
         cursor: dict | None = None,
         use_model: bool = False,
+        can_continue: Callable[[], bool] | None = None,
     ) -> int:
         at = timestamp(now)
         label(source_id)
@@ -222,6 +223,8 @@ class Store:
             seen[row.event_id] = fingerprint
             if use_model:
                 # Recheck between inference calls. A stop or revoke must not wait for a page.
+                if can_continue is not None and not can_continue():
+                    return 0
                 with self.read() as db:
                     if not check_source(db, source_id):
                         return 0
@@ -240,6 +243,8 @@ class Store:
                         continue
             prepared.append((row, fingerprint, extract(row, use_model=use_model, now=time.time())))
 
+        if can_continue is not None and not can_continue():
+            return 0
         with self.write() as db:
             if not check_source(db, source_id):
                 return 0
@@ -334,8 +339,9 @@ def ingest(
     until_ts: float | None = None,
     limit: int = 100,
     use_model: bool = False,
+    can_continue: Callable[[], bool] | None = None,
 ) -> int:
-    """Read a bounded page. Exceptions roll back the entire checkpoint."""
+    """Read one page. A failed or interrupted page never advances the checkpoint."""
     source = label(provider.source_id)
     until = timestamp(time.time() if until_ts is None else until_ts)
     if timestamp(since_ts) > until or not 1 <= limit <= 10_000:
@@ -350,7 +356,13 @@ def ingest(
         if len(rows) > limit or any(not since_ts <= r.occurred_at <= until for r in rows):
             raise ValueError("provider violated its page bounds")
         return store._save(
-            source, rows, now=until, checkpoint=checkpoint, cursor=cursor, use_model=use_model
+            source,
+            rows,
+            now=until,
+            checkpoint=checkpoint,
+            cursor=cursor,
+            use_model=use_model,
+            can_continue=can_continue,
         )
     except CursorChanged:
         raise

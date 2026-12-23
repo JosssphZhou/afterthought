@@ -1,5 +1,7 @@
+import os
 import tempfile
 import unittest
+from datetime import datetime
 from unittest.mock import patch
 
 from afterthought import SourceRecord, Store, feedback, premise, repeat, revisit
@@ -256,3 +258,50 @@ class BriefTests(unittest.TestCase):
             self.add(7, "[routine] heartbeat | Needs approval")
             self.assertTrue(prepare(self.store, now=8, denoise=True).items)
             model.assert_not_called()
+
+    def test_stop_between_denoising_requests_on_pause_revoke_or_new_prompt(self):
+        from afterthought.hooks import handle
+
+        for action in ("pause", "revoke", "prompt"):
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as root:
+                store = Store(root)
+                body = "[routine] Heartbeat alpha | Idle\n[routine] Heartbeat beta | Normal"
+                store.record(SourceRecord("feed", "one", 1, "note", body, "local:one"))
+
+                def interrupt(*args, action=action, store=store, **kwargs):
+                    if action == "pause":
+                        store.set_paused(True, now=2)
+                    elif action == "revoke":
+                        store.revoke("feed", now=2)
+                    else:
+                        handle(store.root, "generic", {"event": "prompt", "session": "one"}, now=2)
+                    return {"deliver": False}
+
+                with patch("afterthought.llm.complete_json", side_effect=interrupt) as model:
+                    pack = prepare(store, now=2, denoise=True)
+                self.assertIn(pack.status, ("busy", "stale", "paused"))
+                self.assertEqual(store.status()["prebrief_packs"], 0)
+                self.assertEqual(model.call_count, 1)
+
+    def test_downtime_can_begin_partway_through_one_brief(self):
+        self.add(1, "[routine] Heartbeat alpha | Idle\n[routine] Heartbeat beta | Normal")
+        clock = [datetime(2026, 7, 8, 10, 59, 59).timestamp()]
+
+        def send(*args):
+            clock[0] += 1
+            raise TimeoutError
+
+        settings = {
+            "AFTERTHOUGHT_LLM_DOWNTIME": "11:00-12:00",
+            "AFTERTHOUGHT_LLM_MODEL": "fixture",
+            "AFTERTHOUGHT_LLM_BASE_URL": "http://localhost:8080",
+        }
+        with (
+            patch.dict(os.environ, settings, clear=True),
+            patch("afterthought.prebrief.time.time", side_effect=lambda: clock[0]),
+            patch("afterthought.llm._post", side_effect=send) as model,
+        ):
+            pack = prepare(self.store, denoise=True)
+        self.assertEqual(pack.status, "prepared")
+        self.assertEqual(len(pack.items), 2)
+        self.assertEqual(model.call_count, 1)

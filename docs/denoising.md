@@ -7,6 +7,12 @@ compared with its predecessor on the same topic. A change gets through.
 An unchanged routine update stays quiet. The optional model handles
 recognized routine reports without a previous sample.
 
+During a batch, the worker checks for a new foreground session, a busy
+presence probe, a pause or a revoked source between requests. An in-flight
+request can finish. Interrupted collection leaves the page cursor in place
+so the next idle pass can retry it. The downtime check uses the clock at
+each request, even when a single batch crosses the start of the window.
+
 ## Try the rules
 
 ```python
